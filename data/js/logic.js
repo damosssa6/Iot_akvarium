@@ -58,6 +58,82 @@
     return next;
   }
 
+  /* ---------- Simulácia senzorov ---------- */
+
+  // Parametre fyzikálneho modelu (zrýchlené, aby bolo zmeny vidno hneď)
+  var SIM = {
+    roomTemp: 21,          // izbová teplota, ku ktorej voda chladne
+    coolingRate: 0.005,    // rýchlosť chladnutia (podiel rozdielu za sekundu)
+    heaterPower: 0.06,     // ohrev v °C za sekundu
+    lightHeat: 0.005,      // osvetlenie mierne ohrieva vodu
+    phNeutral: 7.0,        // pH, ku ktorému vodu vracia filter
+    phFilterRate: 0.02,    // ako rýchlo filter stabilizuje pH
+    phDropNoFilter: 0.004, // bez filtra sa voda okysľuje
+    phLightRise: 0.002,    // rastliny pri svetle zvyšujú pH (fotosyntéza)
+    evaporation: 0.01,     // základný výpar v % za sekundu
+    evapHeating: 0.01,     // ohrev zvyšuje výpar
+    evapLight: 0.005,      // svetlo zvyšuje výpar
+    turbFilterRate: 0.03,  // filter čistí vodu (podiel za sekundu)
+    turbRise: 0.02,        // bez filtra voda kalnie
+    turbAlgae: 0.004,      // svetlo podporuje rast rias
+    turbMin: 0.5           // filter nedokáže vodu vyčistiť úplne
+  };
+
+  // Obmedzenie hodnoty do intervalu <min, max>
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  // Zaokrúhlenie na daný počet desatinných miest
+  function round(value, digits) {
+    var f = Math.pow(10, digits);
+    return Math.round(value * f) / f;
+  }
+
+  // Jeden krok simulácie o dĺžke dt sekúnd.
+  // random je voliteľná funkcia (0..1) – v testoch sa dá nahradiť,
+  // aby bol výsledok predvídateľný (0.5 = žiadny šum).
+  function simulateStep(state, dt, random) {
+    var rnd = random || Math.random;
+    var noise = function (amp) { return (rnd() - 0.5) * 2 * amp; };
+    var next = cloneState(state);
+    var s = next.sensors;
+    var d = next.devices;
+
+    // Ohrievač hreje, len keď je zapnutý a voda je pod cieľovou teplotou
+    next.heating = d.heater && s.temperature < next.targetTemp;
+
+    // Teplota: chladnutie k izbovej + ohrev + svetlo + šum
+    s.temperature += (SIM.roomTemp - s.temperature) * SIM.coolingRate * dt;
+    if (next.heating) s.temperature += SIM.heaterPower * dt;
+    if (d.light) s.temperature += SIM.lightHeat * dt;
+    s.temperature += noise(0.02);
+
+    // pH: filter stabilizuje, bez filtra klesá, svetlo ho zvyšuje
+    if (d.filter) s.ph += (SIM.phNeutral - s.ph) * SIM.phFilterRate * dt;
+    else s.ph -= SIM.phDropNoFilter * dt;
+    if (d.light) s.ph += SIM.phLightRise * dt;
+    s.ph += noise(0.003);
+
+    // Hladina: výpar, rýchlejší pri ohreve a svetle
+    var evap = SIM.evaporation;
+    if (next.heating) evap += SIM.evapHeating;
+    if (d.light) evap += SIM.evapLight;
+    s.waterLevel -= evap * dt;
+
+    // Zákal: filter čistí, bez filtra a pri svetle rastie
+    if (d.filter) s.turbidity -= (s.turbidity - SIM.turbMin) * SIM.turbFilterRate * dt;
+    else s.turbidity += SIM.turbRise * dt;
+    if (d.light) s.turbidity += SIM.turbAlgae * dt;
+
+    // Fyzikálne hranice a zaokrúhlenie
+    s.temperature = round(clamp(s.temperature, 0, 45), 3);
+    s.ph = round(clamp(s.ph, 0, 14), 3);
+    s.waterLevel = round(clamp(s.waterLevel, 0, 100), 3);
+    s.turbidity = round(clamp(s.turbidity, 0, 50), 3);
+    return next;
+  }
+
   /* ---------- JSON ---------- */
 
   // Prevod stavu na JSON text (napr. na odoslanie cez API)
@@ -105,6 +181,9 @@
     DEVICES: DEVICES,
     TARGET_TEMP: TARGET_TEMP,
     SENSORS: SENSORS,
+    SIM: SIM,
+    clamp: clamp,
+    simulateStep: simulateStep,
     createInitialState: createInitialState,
     cloneState: cloneState,
     setDevice: setDevice,

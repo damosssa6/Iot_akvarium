@@ -101,5 +101,17 @@
     el.json.textContent = L.toJSON(state);
   }
 
+  /* ---------- Periodická aktualizácia ---------- */
+
+  var TICK_MS = 1000;   // interval aktualizácie (1 s)
+
+  // Jeden krok: simulácia senzorov a prekreslenie bez načítania stránky
+  function tick() {
+    state = L.simulateStep(state, TICK_MS / 1000);
+    state.updatedAt = Date.now();
+    render();
+  }
+
   render();
+  setInterval(tick, TICK_MS);
 })();
