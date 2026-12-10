@@ -44,17 +44,77 @@
     return JSON.parse(JSON.stringify(state));
   }
 
-  // Zapne alebo vypne jedno zariadenie
+  /* ---------- Kontrola vstupov ----------
+     Každá validácia vracia { ok: true, value } alebo { ok: false, error }.
+     Tak sa chyba dá zobraziť používateľovi namiesto pádu aplikácie. */
+
+  // Je hodnota skutočné konečné číslo? (vylúči NaN, Infinity, reťazce, null)
+  function isNumber(value) {
+    return typeof value === 'number' && isFinite(value);
+  }
+
+  // Názov zariadenia musí byť známy a hodnota musí byť true/false
+  function validateDevice(name, on) {
+    if (typeof name !== 'string' || DEVICES.indexOf(name) === -1) {
+      return { ok: false, error: 'Neznáme zariadenie: ' + String(name) + '.' };
+    }
+    if (typeof on !== 'boolean') {
+      return { ok: false, error: 'Stav zariadenia musí byť true alebo false.' };
+    }
+    return { ok: true, value: on };
+  }
+
+  // Cieľová teplota: číslo v povolenom rozsahu, zaokrúhlené na krok 0,5 °C
+  function validateTargetTemp(value) {
+    if (!isNumber(value)) {
+      return { ok: false, error: 'Cieľová teplota musí byť číslo.' };
+    }
+    if (value < TARGET_TEMP.min || value > TARGET_TEMP.max) {
+      return {
+        ok: false,
+        error: 'Cieľová teplota musí byť v rozsahu ' + TARGET_TEMP.min + '–' + TARGET_TEMP.max + ' °C.'
+      };
+    }
+    return { ok: true, value: Math.round(value / TARGET_TEMP.step) * TARGET_TEMP.step };
+  }
+
+  // Kontrola celého stavu (napr. po načítaní JSON zo zariadenia)
+  function validateState(obj) {
+    if (!obj || typeof obj !== 'object') return { ok: false, error: 'Stav musí byť objekt.' };
+    if (!obj.sensors || !obj.devices) return { ok: false, error: 'Chýba časť sensors alebo devices.' };
+    var names = Object.keys(SENSORS);
+    for (var i = 0; i < names.length; i++) {
+      if (!isNumber(obj.sensors[names[i]])) {
+        return { ok: false, error: 'Neplatná hodnota senzora ' + names[i] + '.' };
+      }
+    }
+    for (var j = 0; j < DEVICES.length; j++) {
+      if (typeof obj.devices[DEVICES[j]] !== 'boolean') {
+        return { ok: false, error: 'Neplatný stav zariadenia ' + DEVICES[j] + '.' };
+      }
+    }
+    var t = validateTargetTemp(obj.targetTemp);
+    if (!t.ok) return t;
+    return { ok: true, value: obj };
+  }
+
+  /* ---------- Zmeny stavu ---------- */
+
+  // Zapne alebo vypne jedno zariadenie (pri neplatnom vstupe vyhodí chybu)
   function setDevice(state, name, on) {
+    var check = validateDevice(name, on);
+    if (!check.ok) throw new TypeError(check.error);
     var next = cloneState(state);
     next.devices[name] = on;
     return next;
   }
 
-  // Nastaví cieľovú teplotu vody
+  // Nastaví cieľovú teplotu vody (pri neplatnom vstupe vyhodí chybu)
   function setTargetTemp(state, value) {
+    var check = validateTargetTemp(value);
+    if (!check.ok) throw new RangeError(check.error);
     var next = cloneState(state);
-    next.targetTemp = value;
+    next.targetTemp = check.value;
     return next;
   }
 
@@ -73,11 +133,16 @@
   //   { type: 'refill' }
   // Vracia { ok: true, state } alebo { ok: false, error }.
   function applyCommand(state, cmd) {
-    switch (cmd.type) {
-      case 'device': return { ok: true, state: setDevice(state, cmd.name, cmd.value) };
-      case 'target': return { ok: true, state: setTargetTemp(state, cmd.value) };
-      case 'refill': return { ok: true, state: refillWater(state) };
-      default: return { ok: false, error: 'Neznámy príkaz.' };
+    if (!cmd || typeof cmd !== 'object') return { ok: false, error: 'Príkaz musí byť objekt.' };
+    try {
+      switch (cmd.type) {
+        case 'device': return { ok: true, state: setDevice(state, cmd.name, cmd.value) };
+        case 'target': return { ok: true, state: setTargetTemp(state, cmd.value) };
+        case 'refill': return { ok: true, state: refillWater(state) };
+        default: return { ok: false, error: 'Neznámy príkaz: ' + String(cmd.type) + '.' };
+      }
+    } catch (e) {
+      return { ok: false, error: e.message };   // chyba z validácie
     }
   }
 
@@ -117,6 +182,10 @@
   // random je voliteľná funkcia (0..1) – v testoch sa dá nahradiť,
   // aby bol výsledok predvídateľný (0.5 = žiadny šum).
   function simulateStep(state, dt, random) {
+    // Neplatný krok (NaN, záporný, nula) stav nezmení; príliš dlhý krok
+    // (napr. po uspaní karty v prehliadači) sa obmedzí na 10 s
+    if (!isNumber(dt) || dt <= 0) return cloneState(state);
+    dt = Math.min(dt, 10);
     var rnd = random || Math.random;
     var noise = function (amp) { return (rnd() - 0.5) * 2 * amp; };
     var next = cloneState(state);
@@ -164,9 +233,17 @@
     return JSON.stringify(state, null, 2);
   }
 
-  // Načítanie stavu z JSON textu
-  function fromJSON(text) {
-    return JSON.parse(text);
+  // Načítanie stavu z JSON textu s kontrolou formátu.
+  // Vracia { ok: true, value: stav } alebo { ok: false, error }.
+  function parseState(text) {
+    if (typeof text !== 'string') return { ok: false, error: 'JSON musí byť text.' };
+    var obj;
+    try {
+      obj = JSON.parse(text);
+    } catch (e) {
+      return { ok: false, error: 'Neplatný JSON.' };
+    }
+    return validateState(obj);
   }
 
   /* ---------- Vyhodnotenie hodnôt ---------- */
@@ -214,7 +291,11 @@
     refillWater: refillWater,
     applyCommand: applyCommand,
     toJSON: toJSON,
-    fromJSON: fromJSON,
+    parseState: parseState,
+    isNumber: isNumber,
+    validateDevice: validateDevice,
+    validateTargetTemp: validateTargetTemp,
+    validateState: validateState,
     sensorStatus: sensorStatus,
     getAlerts: getAlerts
   };

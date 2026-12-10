@@ -17,8 +17,18 @@
     json: document.getElementById('state-json'),
     banner: document.getElementById('offline-banner'),
     refill: document.getElementById('refill'),
-    offlineBtn: document.getElementById('toggle-offline')
+    offlineBtn: document.getElementById('toggle-offline'),
+    controlError: document.getElementById('control-error'),
+    targetError: document.getElementById('target-error')
   };
+
+  // Chyba so stručným kódom: OFFLINE = zariadenie neodpovedá,
+  // INVALID = zariadenie odmietlo neplatný príkaz
+  function deviceError(code, message) {
+    var err = new Error(message);
+    err.code = code;
+    return err;
+  }
 
   /* ---------- Simulované zariadenie ESP8266 ----------
      Má rovnaké rozhranie ako budúce REST API:
@@ -35,17 +45,20 @@
       this.state = L.simulateStep(this.state, dt);
     },
 
+    // Zariadenie posiela stav ako JSON text, rovnako ako to bude cez HTTP
     getState: function () {
-      if (!this.available) return Promise.reject(new Error('Zariadenie neodpovedá.'));
-      return Promise.resolve(L.cloneState(this.state));
+      if (!this.available) return Promise.reject(deviceError('OFFLINE', 'Zariadenie neodpovedá.'));
+      return Promise.resolve(L.toJSON(this.state));
     },
 
     control: function (cmd) {
-      if (!this.available) return Promise.reject(new Error('Zariadenie neodpovedá.'));
+      if (!this.available) {
+        return Promise.reject(deviceError('OFFLINE', 'Zariadenie je offline, príkaz sa neodoslal.'));
+      }
       var result = L.applyCommand(this.state, cmd);
-      if (!result.ok) return Promise.reject(new Error(result.error));
+      if (!result.ok) return Promise.reject(deviceError('INVALID', result.error));
       this.state = result.state;
-      return Promise.resolve(L.cloneState(this.state));
+      return Promise.resolve(L.toJSON(this.state));
     }
   };
 
@@ -141,17 +154,34 @@
 
   var TICK_MS = 1000;   // interval aktualizácie (1 s)
 
-  // Prijatie nového stavu zo zariadenia
-  function onState(newState) {
-    state = newState;
+  var errorTimer = null;
+
+  // Krátke zobrazenie chybového hlásenia (zmizne po 4 s)
+  function showError(message) {
+    el.controlError.textContent = message;
+    el.controlError.hidden = false;
+    clearTimeout(errorTimer);
+    errorTimer = setTimeout(function () { el.controlError.hidden = true; }, 4000);
+  }
+
+  // Prijatie nového stavu zo zariadenia (JSON text) s kontrolou formátu
+  function onState(json) {
+    var parsed = L.parseState(json);
+    if (!parsed.ok) {
+      showError('Zariadenie poslalo neplatné dáta: ' + parsed.error);
+      return;   // ponecháme posledný platný stav
+    }
+    state = parsed.value;
     state.online = true;
     state.updatedAt = Date.now();
     render();
   }
 
-  // Zariadenie neodpovedá: ponecháme posledné hodnoty, prepneme na offline
-  function onError() {
-    state.online = false;
+  // Chyba komunikácie: pri výpadku prepneme na offline a ponecháme
+  // posledné hodnoty. Prekreslenie zároveň vráti prepínače a posuvník
+  // na posledný známy stav, ak príkaz neprešiel.
+  function onError(err) {
+    if (!err || err.code !== 'INVALID') state.online = false;
     render();
   }
 
@@ -162,11 +192,12 @@
     device.getState().then(onState, onError);
   }
 
-  // Odoslanie príkazu na zariadenie a prekreslenie podľa odpovede
+  // Odoslanie príkazu na zariadenie; pri chybe sa zobrazí hlásenie
   function send(cmd) {
-    // Pri chybe onError prekreslí UI, takže sa prepínače a posuvník
-    // vrátia na posledný známy stav
-    return device.control(cmd).then(onState, onError);
+    return device.control(cmd).then(onState, function (err) {
+      showError(err.code === 'INVALID' ? 'Príkaz odmietnutý: ' + err.message : err.message);
+      onError(err);
+    });
   }
 
   /* ---------- Ovládacie prvky ---------- */
@@ -179,11 +210,19 @@
   });
 
   // Posuvník: počas ťahania len ukazuje hodnotu, po pustení ju odošle
+  // Hodnota z HTML je vždy text, preto ju prevedieme na číslo a overíme
   el.targetSlider.addEventListener('input', function () {
     el.targetValue.textContent = Number(el.targetSlider.value).toFixed(1);
   });
   el.targetSlider.addEventListener('change', function () {
-    send({ type: 'target', value: Number(el.targetSlider.value) });
+    var check = L.validateTargetTemp(Number(el.targetSlider.value));
+    el.targetError.hidden = check.ok;
+    if (!check.ok) {
+      el.targetError.textContent = check.error;
+      renderTarget();   // vrátime posuvník na platnú hodnotu
+      return;
+    }
+    send({ type: 'target', value: check.value });
   });
 
   // Doplnenie vody

@@ -74,6 +74,7 @@ h3 { font-size: 0.95rem; color: var(--muted); font-weight: 600; }
 /* ---------- Banner pri výpadku ---------- */
 .banner { margin: 1rem; padding: 0.8rem 1rem; border-radius: var(--radius); font-weight: 600; }
 .banner-offline { background: rgba(255, 92, 92, 0.15); border: 1px solid var(--danger); color: #ffd6d6; }
+.banner-error { background: rgba(255, 179, 71, 0.15); border: 1px solid var(--warn); color: #ffe2bd; }
 
 /* ---------- Rozloženie ---------- */
 .layout {
