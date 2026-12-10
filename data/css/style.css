@@ -93,8 +93,9 @@ h3 { font-size: 0.95rem; color: var(--muted); font-weight: 600; }
   box-shadow: var(--shadow);
 }
 
-/* Celá stránka je pri výpadku stlmená */
-body.is-offline .layout { opacity: 0.6; }
+/* Pri výpadku sú senzory a zariadenia stlmené (staré hodnoty) */
+body.is-offline .cards,
+body.is-offline .devices { opacity: 0.6; }
 
 /* ---------- Karty senzorov ---------- */
 .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
@@ -220,3 +221,7 @@ input[type="range"]:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* Tlačidlo na celú šírku (doplnenie vody) */
+.btn-block { width: 100%; margin-top: 0.8rem; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; background: transparent; color: var(--accent); }

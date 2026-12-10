@@ -58,6 +58,29 @@
     return next;
   }
 
+  // Doplnenie vody do plnej hladiny (čerstvá voda mierne zriedi zákal)
+  function refillWater(state) {
+    var next = cloneState(state);
+    next.sensors.waterLevel = 100;
+    next.sensors.turbidity = Math.max(0, next.sensors.turbidity * 0.8);
+    return next;
+  }
+
+  // Spracovanie príkazu z UI – rovnaký tvar bude mať telo
+  // budúceho REST API POST /api/control na ESP8266:
+  //   { type: 'device', name: 'heater', value: true }
+  //   { type: 'target', value: 26.5 }
+  //   { type: 'refill' }
+  // Vracia { ok: true, state } alebo { ok: false, error }.
+  function applyCommand(state, cmd) {
+    switch (cmd.type) {
+      case 'device': return { ok: true, state: setDevice(state, cmd.name, cmd.value) };
+      case 'target': return { ok: true, state: setTargetTemp(state, cmd.value) };
+      case 'refill': return { ok: true, state: refillWater(state) };
+      default: return { ok: false, error: 'Neznámy príkaz.' };
+    }
+  }
+
   /* ---------- Simulácia senzorov ---------- */
 
   // Parametre fyzikálneho modelu (zrýchlené, aby bolo zmeny vidno hneď)
@@ -188,6 +211,8 @@
     cloneState: cloneState,
     setDevice: setDevice,
     setTargetTemp: setTargetTemp,
+    refillWater: refillWater,
+    applyCommand: applyCommand,
     toJSON: toJSON,
     fromJSON: fromJSON,
     sensorStatus: sensorStatus,
