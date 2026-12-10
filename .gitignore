@@ -1,0 +1,16 @@
+# Generované súbory buildu
+dist/
+
+# Závislosti Node.js
+node_modules/
+
+# PlatformIO (budúca verzia pre ESP8266)
+.pio/
+
+# Lokálne nastavenia a tajomstvá
+.env
+
+# Systémové a editorové súbory
+.DS_Store
+Thumbs.db
+.vscode/
