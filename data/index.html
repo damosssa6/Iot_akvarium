@@ -4,9 +4,117 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>IoT Akvárium</title>
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <h1>IoT Akvárium</h1>
-  <p>Dashboard sa pripravuje.</p>
+  <!-- Hlavička: názov a stav spojenia so zariadením -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true">🐠</span>
+      <div>
+        <h1>IoT Akvárium</h1>
+        <p class="subtitle">ESP8266 dashboard · simulácia</p>
+      </div>
+    </div>
+    <div class="connection">
+      <span id="conn-status" class="badge" role="status">Pripájam…</span>
+      <span class="last-update">Aktualizované: <time id="last-update">--</time></span>
+    </div>
+  </header>
+
+  <!-- Banner zobrazený pri nedostupnosti zariadenia -->
+  <div id="offline-banner" class="banner banner-offline" role="alert" hidden>
+    Zariadenie je nedostupné. Zobrazené hodnoty nemusia byť aktuálne, ovládanie je vypnuté.
+  </div>
+
+  <!-- Hlásenie o odmietnutom príkaze (neplatný vstup, výpadok) -->
+  <div id="control-error" class="banner banner-error" role="alert" hidden></div>
+
+  <main class="layout">
+    <!-- Sekcia 1: merané veličiny -->
+    <section class="panel" aria-labelledby="sensors-title">
+      <h2 id="sensors-title">Senzory</h2>
+      <div class="cards">
+        <article class="card" data-sensor="temperature">
+          <h3>Teplota vody</h3>
+          <p class="value"><span id="s-temperature">--</span> <span class="unit">°C</span></p>
+          <p class="range">Bezpečne: 24–28 °C</p>
+        </article>
+        <article class="card" data-sensor="ph">
+          <h3>pH</h3>
+          <p class="value"><span id="s-ph">--</span></p>
+          <p class="range">Bezpečne: 6,5–7,5</p>
+        </article>
+        <article class="card" data-sensor="waterLevel">
+          <h3>Hladina vody</h3>
+          <p class="value"><span id="s-waterLevel">--</span> <span class="unit">%</span></p>
+          <p class="range">Bezpečne: 80–100 %</p>
+        </article>
+        <article class="card" data-sensor="turbidity">
+          <h3>Zákal</h3>
+          <p class="value"><span id="s-turbidity">--</span> <span class="unit">NTU</span></p>
+          <p class="range">Bezpečne: 0–5 NTU</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Sekcia 2: zapínanie a vypínanie zariadení -->
+    <section class="panel" aria-labelledby="devices-title">
+      <h2 id="devices-title">Zariadenia</h2>
+      <ul class="devices">
+        <li class="device">
+          <label for="dev-heater">Ohrievač</label>
+          <span id="st-heater" class="device-state">--</span>
+          <input type="checkbox" id="dev-heater" class="switch" data-device="heater" role="switch">
+        </li>
+        <li class="device">
+          <label for="dev-filter">Filter</label>
+          <span id="st-filter" class="device-state">--</span>
+          <input type="checkbox" id="dev-filter" class="switch" data-device="filter" role="switch">
+        </li>
+        <li class="device">
+          <label for="dev-light">Osvetlenie</label>
+          <span id="st-light" class="device-state">--</span>
+          <input type="checkbox" id="dev-light" class="switch" data-device="light" role="switch">
+        </li>
+      </ul>
+      <button type="button" id="refill" class="btn btn-block">💧 Doplniť vodu</button>
+    </section>
+
+    <!-- Sekcia 3: cieľová teplota vody -->
+    <section class="panel" aria-labelledby="target-title">
+      <h2 id="target-title">Cieľová teplota</h2>
+      <label for="target-temp" class="slider-label">
+        Nastavená hodnota: <output id="target-value" for="target-temp">25.0</output> °C
+      </label>
+      <input type="range" id="target-temp" min="22" max="30" step="0.5" value="25">
+      <div class="slider-scale" aria-hidden="true"><span>22 °C</span><span>30 °C</span></div>
+      <p id="target-error" class="error" role="alert" hidden></p>
+    </section>
+
+    <!-- Sekcia 4: varovania pri hodnotách mimo bezpečného rozsahu -->
+    <section class="panel panel-wide" aria-labelledby="alerts-title">
+      <h2 id="alerts-title">Varovania</h2>
+      <ul id="alerts" class="alerts" aria-live="polite">
+        <li class="alert-ok">Zatiaľ žiadne údaje.</li>
+      </ul>
+    </section>
+
+    <!-- Sekcia 5: aktuálny stav zariadenia vo formáte JSON -->
+    <section class="panel panel-wide" aria-labelledby="json-title">
+      <h2 id="json-title">Stav zariadenia (JSON)</h2>
+      <pre id="state-json" class="json">{}</pre>
+      <!-- Tlačidlo na otestovanie správania pri výpadku zariadenia -->
+      <button type="button" id="toggle-offline" class="btn">Simulovať výpadok</button>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>IoT Akvárium · školský projekt · dáta sú simulované</p>
+  </footer>
+
+  <!-- Skripty: najprv čistá logika, potom práca s DOM -->
+  <script src="js/logic.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

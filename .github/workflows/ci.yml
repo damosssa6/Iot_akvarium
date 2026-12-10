@@ -1,0 +1,37 @@
+# =========================================================
+# CI: pri každom push a pull requeste overí, že projekt
+# prejde kontrolou, testami aj buildom. Ak niektorý krok
+# skončí chybou (nenulový kód), celý beh zlyhá.
+# =========================================================
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Stiahnutie kódu
+        uses: actions/checkout@v4
+
+      - name: Nastavenie Node.js (LTS)
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Verzie nástrojov
+        run: |
+          node --version
+          make --version | head -n 1
+
+      - name: Kontrola (make check)
+        run: make check
+
+      - name: Testy (make test)
+        run: make test
+
+      - name: Build (make build)
+        run: make build

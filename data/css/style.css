@@ -1,0 +1,228 @@
+/* =========================================================
+   IoT Akvárium – štýly dashboardu
+   Mobile-first: základ je pre mobil, väčšie obrazovky
+   upravujú media queries na konci súboru.
+   ========================================================= */
+
+/* ---------- Farby a rozmery (CSS premenné) ---------- */
+:root {
+  --bg: #0b1d2a;
+  --bg-grad: #0f3047;
+  --panel: #13293b;
+  --panel-border: #1f4560;
+  --text: #e6f1f7;
+  --muted: #8fb3c7;
+  --accent: #2ec4b6;
+  --ok: #3ddc97;
+  --warn: #ffb347;
+  --danger: #ff5c5c;
+  --radius: 14px;
+  --gap: 1rem;
+  --shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+/* ---------- Základ ---------- */
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--text);
+  background: linear-gradient(180deg, var(--bg-grad), var(--bg) 600px);
+  line-height: 1.5;
+}
+
+h1, h2, h3 { margin: 0; line-height: 1.2; }
+h2 { font-size: 1.1rem; margin-bottom: 0.8rem; color: var(--accent); }
+h3 { font-size: 0.95rem; color: var(--muted); font-weight: 600; }
+
+/* ---------- Hlavička ---------- */
+.topbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  background: rgba(19, 41, 59, 0.85);
+  border-bottom: 1px solid var(--panel-border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  backdrop-filter: blur(6px);
+}
+.brand { display: flex; align-items: center; gap: 0.7rem; }
+.brand-icon { font-size: 2rem; }
+.brand h1 { font-size: 1.3rem; }
+.subtitle { margin: 0; color: var(--muted); font-size: 0.85rem; }
+
+.connection { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; font-size: 0.85rem; }
+.last-update { color: var(--muted); }
+
+/* Odznak stavu spojenia */
+.badge {
+  display: inline-block;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.8rem;
+  background: var(--panel-border);
+}
+.badge.online { background: var(--ok); color: #05261a; }
+.badge.offline { background: var(--danger); color: #fff; }
+
+/* ---------- Banner pri výpadku ---------- */
+.banner { margin: 1rem; padding: 0.8rem 1rem; border-radius: var(--radius); font-weight: 600; }
+.banner-offline { background: rgba(255, 92, 92, 0.15); border: 1px solid var(--danger); color: #ffd6d6; }
+.banner-error { background: rgba(255, 179, 71, 0.15); border: 1px solid var(--warn); color: #ffe2bd; }
+
+/* ---------- Rozloženie ---------- */
+.layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--gap);
+  padding: 1rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  box-shadow: var(--shadow);
+}
+
+/* Pri výpadku sú senzory a zariadenia stlmené (staré hodnoty) */
+body.is-offline .cards,
+body.is-offline .devices { opacity: 0.6; }
+
+/* ---------- Karty senzorov ---------- */
+.cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+
+.card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--panel-border);
+  border-left: 5px solid var(--ok);
+  border-radius: 10px;
+  padding: 0.75rem;
+  transition: border-color 0.3s;
+}
+.card .value { margin: 0.3rem 0; font-size: 1.6rem; font-weight: 700; }
+.card .unit { font-size: 0.9rem; color: var(--muted); font-weight: 400; }
+.card .range { margin: 0; font-size: 0.75rem; color: var(--muted); }
+
+/* Stavy karty podľa bezpečného rozsahu */
+.card.warn { border-left-color: var(--warn); }
+.card.danger { border-left-color: var(--danger); background: rgba(255, 92, 92, 0.08); }
+
+/* ---------- Zariadenia a prepínače ---------- */
+.devices { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.device {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.device label { font-weight: 600; cursor: pointer; }
+.device-state { font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.device-state.on { color: var(--ok); }
+
+/* Vlastný vzhľad checkboxu ako prepínača */
+.switch {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 48px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--panel-border);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.2s;
+  margin: 0;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s;
+}
+.switch:checked { background: var(--accent); }
+.switch:checked::after { transform: translateX(22px); }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* ---------- Posuvník cieľovej teploty ---------- */
+.slider-label { display: block; margin-bottom: 0.6rem; }
+.slider-label output { font-weight: 700; font-size: 1.2rem; color: var(--accent); }
+input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+input[type="range"]:disabled { cursor: not-allowed; }
+.slider-scale { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); }
+.error { color: var(--danger); font-size: 0.85rem; margin: 0.5rem 0 0; }
+
+/* ---------- Varovania ---------- */
+.alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.alerts li { padding: 0.5rem 0.75rem; border-radius: 8px; font-size: 0.9rem; }
+.alert-ok { background: rgba(61, 220, 151, 0.12); color: var(--ok); }
+.alert-warn { background: rgba(255, 179, 71, 0.12); color: var(--warn); }
+.alert-danger { background: rgba(255, 92, 92, 0.15); color: #ffb3b3; }
+
+/* ---------- JSON výpis a tlačidlo ---------- */
+.json {
+  margin: 0 0 0.8rem;
+  padding: 0.8rem;
+  background: #071521;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  overflow-x: auto;
+  color: #bfe3f2;
+}
+.btn {
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn:hover, .btn:focus-visible { background: var(--accent); color: var(--bg); }
+
+/* ---------- Päta ---------- */
+.footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 1.5rem 1rem; }
+
+/* =========================================================
+   Tablet (od 700 px): dva stĺpce
+   ========================================================= */
+@media (min-width: 700px) {
+  .topbar { flex-direction: row; justify-content: space-between; align-items: center; padding: 1rem 2rem; }
+  .layout { grid-template-columns: repeat(2, 1fr); padding: 1.5rem 2rem; }
+  .panel-wide { grid-column: 1 / -1; }
+  .cards { grid-template-columns: repeat(4, 1fr); }
+  .panel:first-child { grid-column: 1 / -1; }
+}
+
+/* =========================================================
+   Počítač (od 1100 px): väčšie písmo hodnôt
+   ========================================================= */
+@media (min-width: 1100px) {
+  .card .value { font-size: 2rem; }
+}
+
+/* Používateľ nechce animácie */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+/* Tlačidlo na celú šírku (doplnenie vody) */
+.btn-block { width: 100%; margin-top: 0.8rem; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; background: transparent; color: var(--accent); }
